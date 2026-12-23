@@ -99,3 +99,64 @@ test('Problema de suministro marcado en CIMA genera alerta', () => {
   e.dispensaciones[0].cima = { nombre: 'BIKTARVY', psum: true, consultado: '2026-11-07' };
   assert.ok(N.preparar(e, D).alertas.some((a) => a.regla === 'problema_suministro'));
 });
+
+// ---------- v2.2: hallazgos de la auditoría ----------
+const vih = () => N.entradaDesdeEjemplo(D.EJEMPLOS['VIH-01']);
+const disp = (fecha, medicamento, dias = 30, grupo = 'TAR') => ({ fecha, grupo, medicamento, dias_suministro: String(dias) });
+
+test('Dos medicamentos del mismo grupo dispensados el mismo día generan aviso de posible sobreestimación', () => {
+  const r = N.preparar({ ...vih(), dispensaciones: [disp('2026-07-19', 'DTG'), disp('2026-07-19', '3TC')] }, D);
+  assert.equal(r.calculo.adherencia.grupos[0].concurrentes, true);
+  assert.ok(r.alertas.some((a) => a.regla === 'pdc_posible_sobreestimacion'));
+  const cambio = N.preparar({ ...vih(), dispensaciones: [disp('2026-07-19', 'DTG'), disp('2026-08-19', 'BIC')] }, D);
+  assert.equal(cambio.calculo.adherencia.grupos[0].concurrentes, false);
+});
+
+test('El grupo terapéutico no distingue mayúsculas', () => {
+  const r = N.preparar({ ...vih(), dispensaciones: [disp('2026-07-19', 'x'), disp('2026-08-19', 'x', 30, 'tar')] }, D);
+  assert.equal(r.calculo.adherencia.grupos.length, 1);
+});
+
+test('Pegado desde hoja de cálculo: tabuladores y cabeceras con tildes', () => {
+  const [f] = N.leerCSV('Fecha\tGrupo\tMedicamento\tDías suministro\n01/10/2026\tTAR\tx\t30');
+  assert.deepEqual(f, { fecha: '2026-10-01', grupo: 'TAR', medicamento: 'x', dias_suministro: '30' });
+});
+
+test('Una negación anterior no anula lo que el paciente sí refiere', () => {
+  const n = (notas) => N.lector({ notas }).senales.length;
+  assert.equal(n('No presenta fiebre, refiere olvidos de dosis.'), 1);
+  assert.equal(n('Niega fiebre pero olvida tomas.'), 1);
+  assert.equal(n('Sin náuseas, vómitos ni diarrea.'), 0);
+  assert.equal(n('No refiere ni presenta náuseas.'), 0);
+});
+
+test('La dispensación del día de la consulta se admite y no entra en el PDC', () => {
+  const e = vih(); const antes = N.preparar(e, D).calculo.adherencia.grupos[0];
+  const r = N.preparar({ ...e, dispensaciones: [...e.dispensaciones, disp(e.fecha_consulta, 'x')] }, D);
+  assert.deepEqual(r.errores, []);
+  assert.equal(r.calculo.adherencia.grupos[0].pdc, antes.pdc);
+  const solo = N.preparar({ ...e, dispensaciones: [disp(e.fecha_consulta, 'x')] }, D);
+  assert.equal(solo.calculo.adherencia.grupos[0].pdc_porcentaje, null);
+  assert.ok(solo.alertas.some((a) => a.regla === 'pdc_sin_periodo'));
+});
+
+test('Sumar meses no se salta el final de mes', () => {
+  const r = N.preparar({ ...vih(), fecha_estratificacion: '2026-05-31', nivel: '2' }, D);
+  assert.equal(r.calculo.reestratificacion.fecha_limite, '2026-11-30');
+});
+
+test('Plan posterior: marca el plazo ya vencido y la medicación ya agotada', () => {
+  const e = vih(); const r = N.preparar(e, D);
+  assert.equal(N.planPosterior(e, r, {}, D).proxima_vencida, true);
+  const viejo = { ...e, dispensaciones: [disp('2026-06-01', 'x')] };
+  assert.equal(N.planPosterior(viejo, N.preparar(viejo, D), {}, D).cobertura[0].agotada, true);
+});
+
+test('Seguimiento incompleto: error legible en lugar de fallo', () => {
+  assert.ok(N.leerSeguimiento(JSON.stringify({ formato: N.FORMATO_SEGUIMIENTO })).error);
+});
+
+test('Posibles identificadores en las notas', () => {
+  assert.ok(N.posiblesIdentificadores('NHC 123456. DNI 12345678Z.').length);
+  assert.equal(N.posiblesIdentificadores('Carga viral 100000 copias el 2026-01-01.').length, 0);
+});

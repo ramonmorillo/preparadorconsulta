@@ -30,7 +30,7 @@ const leerCSV = (f) => {
 const fecha = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const DIA = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
-const sumarMeses = (s, n) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1 + n, d); };
+const sumarMeses = (s, n) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1 + n, Math.min(d, new Date(Date.UTC(y, m + n, 0)).getUTCDate())); };
 
 const paciente = leerJSON(path.join(dirPaciente, 'paciente.json'));
 const disp = leerCSV(path.join(dirPaciente, 'dispensaciones.csv'));

@@ -194,3 +194,27 @@ ol.hp-acuerdos > li { margin-bottom: 12px; padding: 8px 12px; background: #f1f7f
   .hp-tit { margin-top: 12px; }
   .reinicio { display:none !important; }
 }
+
+/* ---- v2.2: resumen, formulario plegable y vista previa ---- */
+.cab.compacta .entrada, .cab.compacta .ejemplos, .cab.compacta .privacidad, .cab.compacta .aviso-seguimiento { display:none; }
+.cab.compacta h1 { font-size: 22px; margin: 0; }
+.barra-datos { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:8px; }
+.quien { margin: 10px 0 8px; }
+.kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+.kpi { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; background:var(--tarjeta); color:var(--tinta); border:1px solid var(--linea); border-top:5px solid var(--acento); border-radius:12px; padding:10px 12px; transition: transform .12s, box-shadow .12s; }
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgb(0 0 0 / .10); }
+.kpi.mal { border-top-color: var(--alerta); background: var(--alerta-fondo); } .kpi.mal .kpi-v { color: var(--alerta); }
+.kpi.bien { border-top-color: var(--ok); } .kpi.bien .kpi-v { color: var(--ok); }
+.kpi.aviso { border-top-color: var(--aviso); background: var(--aviso-fondo); } .kpi.aviso .kpi-v { color: var(--aviso); }
+.kpi-t { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); }
+.kpi-v { font-size:26px; font-weight:700; line-height:1.2; }
+.kpi-p { font-size:12.5px; color:var(--suave); }
+.fases { position: sticky; top: 0; background: var(--fondo); z-index: 5; padding-top: 6px; }
+.vista-pdc:empty { display:none; }
+.vista-pdc { margin: 8px 0; font-size: 14px; }
+.limpiar { display:block; margin: 10px auto 0; }
+.cadena ol { margin-top: 10px; }
+.punto:has(input[type=radio]:checked) { border-left: 4px solid var(--ok); }
+@media (max-width: 720px) { .kpis { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .kpi { transition:none; } .kpi:hover { transform:none; } }
+@media print { .barra-datos, #resumen, #avisoCambios { display:none !important; } .fases { position: static; } }

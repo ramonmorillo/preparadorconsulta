@@ -13,13 +13,15 @@ publicado. Genera una **hoja de consulta** con:
 
 ## Dos versiones
 
-### 1. Versión web (gratuita, para todos) — v2.0
+### 1. Versión web (gratuita, para todos) — v2.2
 
 Acompaña toda la consulta:
 
 - **Antes:** perfil, PDC, reestratificación según la adaptación CMO, alertas, puntos clave y, si se carga el archivo de la visita anterior, sus acuerdos.
 - **Durante:** guion de entrevista motivacional del capítulo de Motivación de la adaptación CMO publicada de su patología (estructura, preguntas del propio documento, estrategias por problema, resistencias, objetivos y escalas, cada punto con su página), y registro de lo que ocurre.
 - **Después:** próxima reestratificación, medicación cubierta hasta, seguimiento entre visitas que contempla su nivel, texto para la historia clínica, hoja de acuerdos para el paciente y archivo de seguimiento para la próxima consulta.
+- **Uso diario:** resumen de un vistazo (adherencia, estratificación, alertas, puntos valorados), PDC en vivo al introducir dispensaciones, pegado directo desde hoja de cálculo, aviso de posibles identificadores en las notas y de anotaciones sin guardar.
+- **Límite conocido del PDC:** el sobrante se suma en serie dentro de cada grupo. Los medicamentos que se toman a la vez deben ir en grupos distintos; si se dispensan el mismo día en un mismo grupo, se avisa.
 - **Medicamentos desde CIMA** (AEMPS): presentación, código nacional, grupo ATC, unidades por envase para calcular los días de suministro y alerta de problemas de suministro.
 
 
@@ -46,13 +48,13 @@ Se lanza con `/preparar-consulta VIH-01`.
 | `datos/reglas/` | Umbral de adherencia y traducción a meses de las periodicidades |
 | `datos/pacientes/` | 4 pacientes ficticios (2 VIH, 2 respiratorio) |
 | `datos/guia/` | Guion de entrevista motivacional de cada adaptación CMO: estructura, preguntas, estrategias y escalas, con página y un fragmento literal («ancla») del documento |
-| `pruebas/` | `node --test pruebas/nucleo.test.mjs` (13 pruebas) y `python3 pruebas/verificar_guias.py <textos>` (135 anclas comprobadas contra los documentos originales) |
+| `pruebas/` | `node --test pruebas/nucleo.test.mjs` (22 pruebas) y `python3 pruebas/verificar_guias.py <textos>` (135 anclas comprobadas contra los documentos originales) |
 
 Si cambia la biblioteca o las reglas, regenerar los datos de la web con `node herramientas/generar_datos_web.mjs`.
 
 ## Estado
 
-Versión 2.0 (talleres del 16 y 18 de noviembre de 2026). Pendiente de validar por el autor: traducción de
+Versión 2.2 (talleres del 16 y 18 de noviembre de 2026). Pendiente de validar por el autor: traducción de
 periodicidades a meses, ventana del PDC (180 días) y arrastre de sobrantes en cambios de régimen,
 tabla de estados motivacionales de migraña (reconstruida del documento en Markdown) y periodicidad de Inmunomediadas (indicada por el autor; sin adaptación publicada).
 

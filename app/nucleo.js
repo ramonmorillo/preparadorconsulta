@@ -4,7 +4,7 @@
 // Nada se envía ni se guarda: todo se calcula en el navegador.
 // El mismo archivo se usa en el navegador y en las pruebas con Node.
 
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.0';
 const DIA = 86400000;
 
 // ---------- Utilidades ----------
@@ -16,16 +16,22 @@ export const fechaUTC = (s) => {
   return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? t : null; // rechaza 31/02
 };
 export const iso = (t) => new Date(t).toISOString().slice(0, 10);
-const sumarMeses = (s, n) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1 + n, d); };
+// Si el mes de destino no tiene ese día (31/05 + 6 meses), se toma el último del mes.
+const sumarMeses = (s, n) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1 + n, Math.min(d, new Date(Date.UTC(y, m + n, 0)).getUTCDate())); };
 const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 
-/** Lee CSV separado por «;» con cabecera. Acepta también fechas dd/mm/aaaa. */
+const columna = (c) => {
+  const k = c.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
+  return ['dias', 'dias_de_suministro'].includes(k) ? 'dias_suministro' : k;
+};
+/** Lee CSV con cabecera, separado por «;» o por tabuladores (copiar y pegar desde una hoja de cálculo). Acepta fechas dd/mm/aaaa. */
 export function leerCSV(texto) {
-  const lineas = String(texto || '').replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const lineas = String(texto || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
   if (!lineas.length) return [];
-  const cols = lineas[0].split(';').map((c) => c.trim().toLowerCase());
+  const sep = lineas[0].includes('\t') ? '\t' : ';';
+  const cols = lineas[0].split(sep).map(columna);
   return lineas.slice(1).map((l) => {
-    const v = l.split(';').map((x) => x.trim());
+    const v = l.split(sep).map((x) => x.trim());
     const o = Object.fromEntries(cols.map((c, i) => [c, v[i] ?? '']));
     for (const k of Object.keys(o)) {
       const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(o[k]);
@@ -46,7 +52,7 @@ export function validar(e, BIBLIOTECA) {
   if (tC && tE && tE > tC) errores.push('La última estratificación no puede ser posterior a la consulta.');
   (e.dispensaciones || []).forEach((d, i) => {
     if (!fechaUTC(d.fecha)) errores.push(`Dispensación ${i + 1}: fecha no válida.`);
-    else if (tC && fechaUTC(d.fecha) >= tC) errores.push(`Dispensación ${i + 1}: la fecha debe ser anterior a la consulta.`);
+    else if (tC && fechaUTC(d.fecha) > tC) errores.push(`Dispensación ${i + 1}: la fecha no puede ser posterior a la consulta.`);
     const n = Number(d.dias_suministro);
     if (!Number.isInteger(n) || n <= 0 || n > 400) errores.push(`Dispensación ${i + 1}: los días de suministro deben ser un número entero entre 1 y 400.`);
     if (!String(d.grupo || '').trim()) errores.push(`Dispensación ${i + 1}: falta el grupo terapéutico.`);
@@ -65,6 +71,14 @@ const SENALES = [
   { tipo: 'control', titulo: 'Posible mal control de la enfermedad', re: /persist(e|en|encia)|mal control|no controlad|empeora|exacerbaci|crisis|ingres(o|ó)|urgencias|rebrote|brote/i },
 ];
 const NEGACION = /\b(sin|niega|no refiere|no presenta|no ha presentado|ausencia de|no precisa|no ha precisado|nunca)\b/i;
+// Un verbo afirmativo o un «pero» después de la negación la cierran: «No presenta fiebre, refiere olvidos».
+const AFIRMA = /\bpero\b|\baunque\b|(?<!\b(?:ni|no|sin) )\b(?:refiere|presenta|reconoce|comenta|manifiesta)\b/i;
+function negado(antes) {
+  const tramo = antes.slice(-40);
+  let fin = -1;
+  for (const m of tramo.matchAll(new RegExp(NEGACION.source, 'gi'))) fin = m.index + m[0].length;
+  return fin >= 0 && !AFIRMA.test(tramo.slice(fin));
+}
 const RESUELTO = /resuelt|desaparec|ya no|remiti|mejor[íi]a completa/i;
 
 /** Divide la nota en frases conservando el texto literal y la fecha del apartado («## 2026-03-10 · …»). */
@@ -99,8 +113,7 @@ export function lector(e) {
       const m = s.re.exec(f.texto);
       if (!m) continue;
       const antes = f.texto.slice(0, m.index);
-      const negada = NEGACION.test(antes.slice(-40));
-      if (negada) continue; // «sin náuseas», «niega olvidos»: no es señal
+      if (negado(antes)) continue; // «sin náuseas», «niega olvidos»: no es señal
       const resuelta = RESUELTO.test(f.texto);
       senales.push({ tipo: s.tipo, titulo: s.titulo, resuelta, cita: f.texto, fecha: f.fecha, termino: m[0] });
       B(`${s.titulo}${f.fecha ? ` (nota del ${f.fecha})` : ''}${resuelta ? ' — la nota lo da por resuelto' : ''}`, f.texto, 'nota');
@@ -116,9 +129,10 @@ export function calculadora(e, REGLAS, BIBLIOTECA) {
   const finVentana = tConsulta - DIA;
   const inicioVentana = tConsulta - ventana_dias * DIA;
   const disp = e.dispensaciones || [];
-  const grupos = [...new Set(disp.map((d) => d.grupo.trim()))];
+  const clave = (x) => String(x || '').trim().toLowerCase();
+  const grupos = [...new Map(disp.map((d) => [clave(d.grupo), d.grupo.trim()])).values()];
   const adherencia = grupos.map((g) => {
-    const ds = disp.filter((d) => d.grupo.trim() === g).sort((a, b) => fechaUTC(a.fecha) - fechaUTC(b.fecha));
+    const ds = disp.filter((d) => clave(d.grupo) === clave(g)).sort((a, b) => fechaUTC(a.fecha) - fechaUTC(b.fecha));
     const cubiertos = new Set();
     let siguienteLibre = -Infinity;
     for (const d of ds) {
@@ -131,7 +145,9 @@ export function calculadora(e, REGLAS, BIBLIOTECA) {
     let dentro = 0, total = 0;
     for (let t = inicioReal; t <= finVentana; t += DIA) { total++; if (cubiertos.has(t)) dentro++; }
     const pdc = total ? Math.round((dentro / total) * 1000) / 1000 : null;
-    return { grupo: g, medicamentos: [...new Set(ds.map((d) => d.medicamento).filter(Boolean))], ventana: { inicio: iso(inicioReal), fin: iso(finVentana) }, dias_cubiertos: dentro, dias_ventana: total, pdc, pdc_porcentaje: pdc === null ? null : pct(pdc), por_debajo_del_umbral: pdc !== null && pdc < umbral, ultimo_dia_cubierto: iso(siguienteLibre - DIA) };
+    // El sobrante se suma en serie: dos medicamentos que se toman a la vez en un mismo grupo inflan el PDC.
+    const concurrentes = ds.some((a) => ds.some((b) => a.fecha === b.fecha && clave(a.medicamento) !== clave(b.medicamento)));
+    return { grupo: g, concurrentes, medicamentos: [...new Set(ds.map((d) => d.medicamento).filter(Boolean))], ventana: { inicio: iso(inicioReal), fin: iso(finVentana) }, dias_cubiertos: dentro, dias_ventana: total, pdc, pdc_porcentaje: pdc === null ? null : pct(pdc), por_debajo_del_umbral: pdc !== null && pdc < umbral, ultimo_dia_cubierto: iso(siguienteLibre - DIA) };
   });
 
   const nivel = String(e.nivel);
@@ -183,6 +199,10 @@ export function detector(calc, lec) {
   if (cambios.length && calc.cambios.modelo_pide_reestratificar && r.estado !== 'vencida') add({ tipo: 'accion', regla: 'reestratificacion', clase: 'reestratificacion', titulo: 'Reestratificar por cambio de tratamiento', detalle: `El modelo ${r.herramienta} recomienda reestratificar ante cambios de tratamiento.` });
   if (cambios.length) add({ tipo: 'informativa', regla: 'cambio_tratamiento', clase: 'cambio', titulo: 'Cambios de tratamiento desde la última estratificación', detalle: cambios.map((c) => `${c.tipo === 'inicio' ? 'Inicio' : 'Fin'} de ${c.medicamento} el ${c.fecha}${c.ambito ? ` (${c.ambito})` : ''}`).join('; ') + '.' });
   for (const p of calc.suministro || []) add({ tipo: 'accion', regla: 'problema_suministro', clase: 'suministro', titulo: `Problema de suministro en CIMA: ${p.medicamento}`, detalle: `CIMA indica problemas de suministro para ${p.medicamento} (consultado el ${p.consultado}). Compruebe la disponibilidad antes de la dispensación.` });
+  for (const g of calc.adherencia.grupos) {
+    if (g.concurrentes) add({ tipo: 'informativa', regla: 'pdc_posible_sobreestimacion', clase: 'calidad', titulo: `Revise el PDC de ${g.grupo}: puede estar sobreestimado`, detalle: 'Hay medicamentos distintos del mismo grupo dispensados el mismo día y el cálculo suma sus días uno detrás de otro. Si se toman a la vez, ponga cada uno en un grupo distinto.' });
+    if (g.pdc === null) add({ tipo: 'informativa', regla: 'pdc_sin_periodo', clase: 'sin_datos', titulo: `Adherencia (${g.grupo}) no evaluable`, detalle: 'La única dispensación es del día de la consulta: todavía no hay periodo que valorar.' });
+  }
   if (!calc.adherencia.grupos.length) add({ tipo: 'informativa', regla: 'sin_dispensaciones', clase: 'sin_datos', titulo: 'Adherencia no calculada', detalle: 'No se han introducido dispensaciones.' });
   const tE = fechaUTC(r.ultima_fecha);
   for (const s of lec.senales) {
@@ -313,12 +333,12 @@ export function planPosterior(entrada, res, registro, { BIBLIOTECA, REGLAS }) {
   const bib = BIBLIOTECA[entrada.modelo];
   const proxima = regla && regla.plazo_max_meses ? iso(sumarMeses(base, regla.plazo_max_meses)) : null;
   const periodicidad = bib.niveles[nivelFinal].periodicidad || (bib.periodicidad_complementaria || {})[nivelFinal] || null;
-  const cobertura = res.calculo.adherencia.grupos.map((g) => ({ grupo: g.grupo, ultimo_dia_cubierto: g.ultimo_dia_cubierto }));
+  const cobertura = res.calculo.adherencia.grupos.map((g) => ({ grupo: g.grupo, ultimo_dia_cubierto: g.ultimo_dia_cubierto, agotada: g.ultimo_dia_cubierto < entrada.fecha_consulta }));
   const entreVisitas = bib.niveles[nivelFinal].intervenciones.filter((i) => SEGUIMIENTO_ENTRE_VISITAS.test(i.texto));
   const estados = registro.estados || [];
   return {
     nivel_final: nivelFinal, cambio_de_nivel: nivelFinal !== String(entrada.nivel),
-    proxima_reestratificacion: proxima, base_calculo: base, periodicidad_texto: periodicidad,
+    proxima_reestratificacion: proxima, proxima_vencida: !!proxima && proxima < entrada.fecha_consulta, base_calculo: base, periodicidad_texto: periodicidad,
     cobertura,
     seguimiento_entre_visitas: entreVisitas,
     pendientes: estados.filter((x) => x.estado === 'no_realizado' || !x.estado),
@@ -343,6 +363,7 @@ export function leerSeguimiento(texto) {
   let o;
   try { o = JSON.parse(texto); } catch { return { error: 'El archivo no es un seguimiento válido.' }; }
   if (!o || o.formato !== FORMATO_SEGUIMIENTO) return { error: 'El archivo no es un seguimiento del Preparador de consulta CMO.' };
+  if (!o.entrada || !o.registro) return { error: 'El archivo de seguimiento está incompleto.' };
   return { seguimiento: o };
 }
 /** Prepara la entrada de la nueva consulta a partir del seguimiento anterior. */
@@ -352,6 +373,17 @@ export function entradaDesdeSeguimiento(seg, fechaConsultaNueva) {
     ...e, nivel: String(seg.nivel_final), fecha_estratificacion: seg.fecha_estratificacion_final, fecha_consulta: fechaConsultaNueva,
     notas: e.notas || '',
   };
+}
+
+// ---------- Privacidad: aviso heurístico, no garantiza que el texto esté anonimizado ----------
+export function posiblesIdentificadores(texto) {
+  const t = String(texto || '');
+  const hay = [];
+  if (/\b(?:\d{8}[- ]?[A-Z]|[XYZ][- ]?\d{7}[- ]?[A-Z])\b/i.test(t)) hay.push('un DNI o NIE');
+  if (/\b(?:NHC|NUHSA|NUSS|DNI|NIE|CIP)\b\W{0,3}\w*\d{4}/i.test(t)) hay.push('un número de historia o documento');
+  if (/[\w.+-]+@[\w-]+\.\w{2,}/.test(t)) hay.push('un correo electrónico');
+  if (/\b[6789]\d{2}[ .-]?\d{3}[ .-]?\d{3}\b/.test(t)) hay.push('un teléfono');
+  return hay;
 }
 
 // ---------- CIMA: unidades por envase a partir del nombre de la presentación ----------

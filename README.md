@@ -13,7 +13,7 @@ publicado. Genera una **hoja de consulta** con:
 
 ## Dos versiones
 
-### 1. Versión web (gratuita, para todos) — v2.2
+### 1. Versión web (gratuita, para todos) — v2.3
 
 Acompaña toda la consulta:
 
@@ -52,9 +52,11 @@ Se lanza con `/preparar-consulta VIH-01`.
 
 Si cambia la biblioteca o las reglas, regenerar los datos de la web con `node herramientas/generar_datos_web.mjs`.
 
+Las tipografías Inter y Source Serif 4 se sirven desde `app/fuentes/` (licencia SIL OFL 1.1, incluida).
+
 ## Estado
 
-Versión 2.2 (talleres del 16 y 18 de noviembre de 2026). Pendiente de validar por el autor: traducción de
+Versión 2.3 (talleres del 16 y 18 de noviembre de 2026). Pendiente de validar por el autor: traducción de
 periodicidades a meses, ventana del PDC (180 días) y arrastre de sobrantes en cambios de régimen,
 tabla de estados motivacionales de migraña (reconstruida del documento en Markdown) y periodicidad de Inmunomediadas (indicada por el autor; sin adaptación publicada).
 

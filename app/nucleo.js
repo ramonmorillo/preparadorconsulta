@@ -4,7 +4,7 @@
 // Nada se envía ni se guarda: todo se calcula en el navegador.
 // El mismo archivo se usa en el navegador y en las pruebas con Node.
 
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 const DIA = 86400000;
 
 // ---------- Utilidades ----------

@@ -1,7 +1,7 @@
 // Interfaz del Preparador de consulta CMO, versión web. La lógica clínica está en nucleo.js.
-import { BIBLIOTECA, REGLAS, EJEMPLOS, GUIAS } from './datos.js?v=2.2.0';
-import { preparar, entradaDesdeEjemplo, leerCSV, VERSION, guion, planPosterior, crearSeguimiento, leerSeguimiento, entradaDesdeSeguimiento, unidadesPresentacion, diasSuministro, calculadora, validar, posiblesIdentificadores } from './nucleo.js?v=2.2.0';
-import * as CIMA from './cima.js?v=2.2.0';
+import { BIBLIOTECA, REGLAS, EJEMPLOS, GUIAS } from './datos.js?v=2.3.0';
+import { preparar, entradaDesdeEjemplo, leerCSV, VERSION, guion, planPosterior, crearSeguimiento, leerSeguimiento, entradaDesdeSeguimiento, unidadesPresentacion, diasSuministro, calculadora, validar, posiblesIdentificadores } from './nucleo.js?v=2.3.0';
+import * as CIMA from './cima.js?v=2.3.0';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
